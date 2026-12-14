@@ -7,10 +7,13 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.afinal.DB.modal.PuntoReferencia_Modal
+import com.example.afinal.DB.modal.Usuario_Modal
 import com.example.afinal.DB.repositorio.PuntoReferencia_Repositorio
 import com.example.afinal.DB.repositorio.Ruta_repositorio
+import com.example.afinal.DB.repositorio.Usuario_repositorio
 import com.example.afinal.datos.guardarDatosTelefono.datosEnMemoria
 import com.example.afinal.datos.mensajeria.Mensajeria
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,7 +23,6 @@ class ConfiguracionInicial_vistaModal : ViewModel() {
     var barrioSeleccionado by mutableStateOf("")
     var lugarSeleccionado by mutableStateOf("")
     var rutaIdSeleccionada by mutableStateOf("")
-    
     var listaLugares by mutableStateOf<List<PuntoReferencia_Modal.Lugar>>(emptyList())
     var estaCargando by mutableStateOf(false)
     var mostrarSelectorLugares by mutableStateOf(false)
@@ -62,14 +64,33 @@ class ConfiguracionInicial_vistaModal : ViewModel() {
         }
 
         estaCargando = true
+
+        // Obtener el token FCM para este dispositivo
+        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+            val token = if (task.isSuccessful) task.result ?: "" else ""
+
+            val datosUsuario = Usuario_Modal.Datos(
+                nomUsuario = nombreUsuario,
+                barrio = barrioSeleccionado,
+                lugarReferencia = lugarSeleccionado,
+                rutaId = rutaIdSeleccionada,
+                fcmToken = token
+            )
+
+            // Registro en Firebase Firestore usando la capa Repositorio
+            Usuario_repositorio.guardarOActualizar(datosUsuario,
+                onSuccess = { procesarGuardadoLocal(context, onExito) },
+                onError = { procesarGuardadoLocal(context, onExito) }
+            )
+        }
+    }
+
+    private fun procesarGuardadoLocal(context: Context, onExito: () -> Unit) {
         viewModelScope.launch {
-            // Paso 1: Obtener todos los lugares de la ruta
             PuntoReferencia_Repositorio.obtenerTodosLosLugaresDeUnaRuta(rutaIdSeleccionada) { todosLosPuntos ->
-                // Paso 2: Obtener detalles del documento de la colección Rutas
                 Ruta_repositorio.obtenerPorId(rutaIdSeleccionada) { detallesRuta ->
                     if (detallesRuta != null) {
                         viewModelScope.launch {
-                            // Paso 3: Serializar a JSON
                             val puntosJson = JSONArray().apply {
                                 todosLosPuntos.forEach { p ->
                                     put(JSONObject().apply {
@@ -90,7 +111,6 @@ class ConfiguracionInicial_vistaModal : ViewModel() {
                                 put("Recorrido", JSONObject(detallesRuta.Recorrido))
                             }.toString()
 
-                            // Paso 4: Guardar en memoria persistente
                             val exito = datosEnMemoria.guardaDatos(
                                 context, nombreUsuario, barrioSeleccionado,
                                 lugarSeleccionado, rutaIdSeleccionada, puntosJson, detallesJson

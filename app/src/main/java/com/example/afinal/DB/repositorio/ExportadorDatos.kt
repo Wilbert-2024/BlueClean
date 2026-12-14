@@ -11,7 +11,7 @@ object ExportadorDatos {
     fun exportarTodoALogcat() {
         Mensajeria.advertencia("Iniciando extracción TOTAL (7 colecciones)...")
         val backupCompleto = JSONObject()
-        // Lista completa basada en tu captura de pantalla de la consola Firebase
+
         val colecciones = listOf(
             "Camiones",
             "Denuncia",

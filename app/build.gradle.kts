@@ -81,6 +81,11 @@ dependencies {
     //base datoStore
     implementation("com.google.firebase:firebase-firestore")
 
+    // mensajeria
+    implementation("com.google.firebase:firebase-messaging")
+
+    //Instalar Gson
+    implementation("com.google.code.gson:gson:2.13.2")
 
 }
 

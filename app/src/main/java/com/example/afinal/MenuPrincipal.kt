@@ -2,7 +2,6 @@
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -26,7 +25,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.afinal.ArchivoMapa.GestorPermisosMapa
-import com.example.afinal.DB.vistaModal.Notificacion_vistaModal
+import com.example.afinal.Arquitectura.ViewModel.Notificacion_vistaModal
 import com.example.afinal.datos.Colores
 import kotlinx.coroutines.delay
 

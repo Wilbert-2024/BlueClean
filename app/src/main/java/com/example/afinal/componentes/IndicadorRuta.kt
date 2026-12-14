@@ -25,7 +25,13 @@ import androidx.compose.ui.unit.sp
 import com.example.afinal.datos.Colores
 
 @Composable
-fun IndicadorRuta(origen: String, destino: String, progreso: Float, estaActivo: Boolean = true) {
+fun IndicadorRuta(
+    origen: String,
+    destino: String,
+    progreso: Float,
+    estaActivo: Boolean = true,
+    colorTexto: Color = Color.White
+) {
     val colorRecorrido = if (estaActivo) Colores.VerdePrincipal else Color.LightGray
     val colorRestante = Color.LightGray
     val opacidadIcono = if (estaActivo) 1f else 0.5f
@@ -51,15 +57,15 @@ fun IndicadorRuta(origen: String, destino: String, progreso: Float, estaActivo: 
 
     val progresoAnimado = progresoAnimatable.value
 
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(origen, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (estaActivo) Color(0xFF1C1C1E) else Color.Gray)
-            Text(destino, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (estaActivo) Color(0xFF1C1C1E) else Color.Gray)
+            Text(origen, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (estaActivo) colorTexto else Color.LightGray)
+            Text(destino, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (estaActivo) colorTexto else Color.LightGray)
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        Box(modifier = Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.CenterStart) {
+        Box(modifier = Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.CenterStart) {
             Canvas(modifier = Modifier.fillMaxWidth().height(2.dp)) {
                 val width = size.width
                 val progressX = width * progresoAnimado

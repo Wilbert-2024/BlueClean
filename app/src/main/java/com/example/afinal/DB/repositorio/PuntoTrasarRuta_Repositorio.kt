@@ -8,19 +8,13 @@ import com.google.firebase.firestore.GeoPoint
 object PuntoTrasarRuta_Repositorio {
     private const val Coleeccion = "Punto_trasar_ruta"
 
-    fun insertarPuntos(
-        rutaId: String,
-        Puntos: List<GeoPoint>,
-        onSuppress: () -> Unit,
+    fun insertarPuntos( rutaId: String,  Puntos: List<GeoPoint>,  onSuppress: () -> Unit,
         onError: ((Exception) -> Unit)? = null
     ) {
 
         val datos = PuntoTrasarRuta_Modal.Datos(Puntos)
 
-        Conexion.db
-            .collection(Coleeccion)
-            .document(rutaId)
-            .set(datos)
+        Conexion.db.collection(Coleeccion).document(rutaId).set(datos)
 
             .addOnSuccessListener {
 

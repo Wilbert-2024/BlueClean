@@ -1,4 +1,4 @@
-package com.example.afinal.DB.vistaModal
+package com.example.afinal.Arquitectura.ViewModel
 
 import android.content.Context
 import androidx.compose.runtime.getValue

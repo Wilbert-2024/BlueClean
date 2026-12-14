@@ -26,7 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.afinal.DB.vistaModal.Calendario_vistaModal
+import com.example.afinal.Arquitectura.ViewModel.Calendario_ViewModal
 import com.example.afinal.datos.Calendario.DiaRecorrido
 import com.example.afinal.datos.Calendario.FechaHora
 import com.example.afinal.datos.Calendario.GeneradorFechasCalendario
@@ -59,11 +59,9 @@ fun Calendario(
     cantidadNoLeidos: Int = 0
 ) {
     val context = LocalContext.current
-    val vm = remember { Calendario_vistaModal() }
-    var mostrarAlarma by remember { mutableStateOf(false) }
+    val vm = remember { Calendario_ViewModal() }
     var mostrarModalDetalle by remember { mutableStateOf(false) }
     var vistaSeleccionada by remember { mutableStateOf("Mensual") }
-    val sheetState = rememberModalBottomSheetState()
 
     LaunchedEffect(Unit) { vm.cargarDatos(context) }
 
@@ -101,7 +99,7 @@ fun Calendario(
                                 TituloSeccion(icono = Icons.Default.DateRange, titulo = "Próximas recolecciones", onVerTodas = onVerAvisos)
                                 Spacer(modifier = Modifier.height(12.dp))
                                 fechas.forEachIndexed { index, fecha ->
-                                    TarjetaRecoleccionCompacta(recorrido = fecha, onRecordar = { mostrarAlarma = true; onRecordar(fecha) })
+                                    TarjetaRecoleccionCompacta(recorrido = fecha, onRecordar = { onNotificaciones() })
                                     if (index < fechas.lastIndex) { Spacer(modifier = Modifier.height(12.dp)) }
                                 }
                             }
@@ -133,15 +131,9 @@ fun Calendario(
                     onDismiss = { mostrarModalDetalle = false },
                     onRecordar = {
                         mostrarModalDetalle = false
-                        mostrarAlarma = true
-                        onRecordar(it)
+                        onNotificaciones()
                     }
                 )
-            }
-            if (mostrarAlarma) {
-                ModalBottomSheet(onDismissRequest = { mostrarAlarma = false }, sheetState = sheetState, containerColor = Color.Transparent, dragHandle = null) {
-                    DialogoConfigurarRecordatorio(onDismiss = { mostrarAlarma = false }, onGuardar = { mostrarAlarma = false })
-                }
             }
         }
     }

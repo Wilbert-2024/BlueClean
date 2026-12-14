@@ -22,15 +22,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigation.compose.rememberNavController
-import com.example.afinal.datos.guardarDatosTelefono.datosEnMemoria
+import com.example.afinal.BaseDatos.Almacenamiento_Local.ArchivosLocales
 import com.example.afinal.datos.mensajeria.PantallaMensajeGlobal
 import com.example.afinal.ui.theme.FinalTheme
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {
     private val requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         Log.d("MainActivity", "Iniciando app, SDK Version: ${Build.VERSION.SDK_INT}")
         
         // Forzar inicialización de Firebase
@@ -46,13 +49,27 @@ class MainActivity : ComponentActivity() {
             Log.d("MainActivity", "Solicitando permiso de notificaciones...")
             requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+
+        FirebaseMessaging.getInstance().subscribeToTopic("todos")
+
+
+        val configJson = runBlocking { ArchivosLocales.leerObjetoJson(this@MainActivity, "mi_configuracion") }
+
+        if (configJson != null) {
+            val Ruta_ID = configJson.optString("id_ruta", "")
+            Log.d("ver ruta", "RutaId: $Ruta_ID")
+            if (Ruta_ID.isNotEmpty()) {
+                FirebaseMessaging.getInstance().subscribeToTopic(Ruta_ID)
+            }
+        }
+
         enableEdgeToEdge()
         setContent {
             FinalTheme {
                 val controladorNav = rememberNavController()
                 
                 // --- CAMBIO PARA PROGRAMADOR: Verificar si ya existen datos guardados ---
-                val existeSesion = datosEnMemoria.existe(this)
+                val existeSesion = configJson != null
                 val destinoInicial = if (existeSesion) "menu_principal" else "seleccion_barrio"
 
                 Box(Modifier.fillMaxSize()){
@@ -100,15 +117,14 @@ class MainActivity : ComponentActivity() {
     private fun crearCanalNotificaciones() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             
-            // Usamos un nuevo ID (v3) para forzar a Android a aplicar los cambios de sonido
             val channelId = "canal_recoleccion_v3"
-            val channel = NotificationChannel(channelId, "Recordatorios de Recolección", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Avisos importantes con sonido de alarma"
+            val channel = NotificationChannel(channelId, "Avisos de Recolección", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Avisos de llegada del camión"
                 enableLights(true)
                 enableVibration(true)
-                vibrationPattern = longArrayOf(0, 500, 200, 500)
+                vibrationPattern = longArrayOf(0, 300, 100, 300)
                 setSound(soundUri, null)
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
             }

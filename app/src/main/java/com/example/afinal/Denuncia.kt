@@ -98,7 +98,7 @@ fun Denuncia(onRegresar: () -> Unit, onNavegarAAvisos: () -> Unit = {}, cantidad
             CampoTexto("Descripción", descripcion, "Agrega mas detalle del problema.......", true) { descripcion = it }
 
             Button(onClick = {}, Modifier.fillMaxWidth().padding(vertical = 24.dp).height(54.dp), shape = RoundedCornerShape(27.dp), colors = ButtonDefaults.buttonColors(Colores.VerdePrincipal)) {
-                Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Enviar Reporte", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(20.dp), tint = Color.White); Spacer(Modifier.width(8.dp)); Text("Enviar Reporte", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
         }
     }

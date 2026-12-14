@@ -26,8 +26,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.afinal.DB.modal.Notificacion_Modal
-import com.example.afinal.DB.vistaModal.Notificacion_vistaModal
-import com.example.afinal.datos.Colores
+import com.example.afinal.Arquitectura.ViewModel.Notificacion_vistaModal
 import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.ZoneId
