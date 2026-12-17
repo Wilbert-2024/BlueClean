@@ -11,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -34,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,10 +43,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.example.afinal.R
 import com.example.afinal.ArchivoMapa.GestorPermisosMapa
 import com.example.afinal.Arquitectura.ViewModel.Inicio_ViewModal
-import com.example.afinal.componentes.IndicadorRuta
+import com.example.afinal.componente1.TarjetaHeroInicio
 import com.example.afinal.componentes.VisualizadorRuta
 import com.example.afinal.datos.Colores
 import com.example.afinal.ui.theme.*
@@ -60,20 +59,21 @@ fun Inicio(
 ) {
     val context = LocalContext.current
     val cicloVidaOwner = LocalLifecycleOwner.current
+    val esVistaPrevia = LocalInspectionMode.current
 
     val vm = remember { Inicio_ViewModal() }
     var estaCargando by remember { mutableStateOf(true) }
     var mostrarRuta by remember { mutableStateOf(false) }
 
     // --- ESTADOS DE CONTROL DE GPS Y CÁLCULO ---
-    var permisoConcedido by remember { mutableStateOf(GestorPermisosMapa.tienePermisoUbicacion(context)) }
-    var gpsActivo by remember { mutableStateOf(GestorPermisosMapa.verificarGpsActivo(context)) }
+    var permisoConcedido by remember { mutableStateOf(if (esVistaPrevia) true else GestorPermisosMapa.tienePermisoUbicacion(context)) }
+    var gpsActivo by remember { mutableStateOf(if (esVistaPrevia) true else GestorPermisosMapa.verificarGpsActivo(context)) }
     val ubicaActiva = permisoConcedido && gpsActivo
     val estaCalculando = ubicaActiva && vm.estadoServicio && vm.calculandoTiempo
     var puntosCargando by remember { mutableIntStateOf(1) }
 
     LaunchedEffect(estaCalculando) {
-        if (estaCalculando) {
+        if (estaCalculando && !esVistaPrevia) {
             while (true) {
                 kotlinx.coroutines.delay(400L)
                 puntosCargando = (puntosCargando % 3) + 1
@@ -84,13 +84,21 @@ fun Inicio(
     // --- ANIMACIÓN DE PARPADEO Y PULSO CONTINUO MIENTRAS EL GPS ESTÉ APAGADO ---
     val transicionParpadeo = rememberInfiniteTransition(label = "pulsoAvisoGps")
     val alfaAviso by transicionParpadeo.animateFloat(
-        initialValue = 1f,targetValue = 0.55f,
-        animationSpec = infiniteRepeatable( animation = tween(800, easing = FastOutSlowInEasing),  repeatMode = RepeatMode.Reverse ),
+        initialValue = 1f,
+        targetValue = 0.55f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
         label = "alfaAviso"
     )
     val escalaAviso by transicionParpadeo.animateFloat(
-        initialValue = 0.97f,targetValue = 1.03f,
-        animationSpec = infiniteRepeatable( animation = tween(800, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse ),
+        initialValue = 0.97f,
+        targetValue = 1.03f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
         label = "escalaAviso"
     )
 
@@ -104,51 +112,65 @@ fun Inicio(
         }
     }
 
-    // Observar ciclo de vida para verificar GPS
-    DisposableEffect(cicloVidaOwner.lifecycle) {
-        val observador = LifecycleEventObserver { _, evento ->
-            if (evento == Lifecycle.Event.ON_RESUME) {
-                permisoConcedido = GestorPermisosMapa.tienePermisoUbicacion(context)
-                gpsActivo = GestorPermisosMapa.verificarGpsActivo(context)
-                if (permisoConcedido && gpsActivo) {
-                    vm.iniciarGpsUsuario(context)
-                } else {
-                    vm.detenerGpsUsuario()
-                }
-            }
-        }
-        cicloVidaOwner.lifecycle.addObserver(observador)
-        onDispose { cicloVidaOwner.lifecycle.removeObserver(observador) }
-    }
-
-    // Receptor nativo de cambios de GPS en tiempo real
-    DisposableEffect(context) {
-        val receptorGps = object : BroadcastReceiver() {
-            override fun onReceive(c: Context?, intent: Intent?) {
-                if (intent?.action == LocationManager.PROVIDERS_CHANGED_ACTION) {
-                    val tienePermiso = GestorPermisosMapa.tienePermisoUbicacion(context)
-                    val tieneGps = GestorPermisosMapa.verificarGpsActivo(context)
-                    permisoConcedido = tienePermiso
-                    gpsActivo = tieneGps
-                    if (tienePermiso && tieneGps) {
+    if (!esVistaPrevia) {
+        // Observar ciclo de vida para verificar GPS en teléfono real
+        DisposableEffect(cicloVidaOwner.lifecycle) {
+            val observador = LifecycleEventObserver { _, evento ->
+                if (evento == Lifecycle.Event.ON_RESUME) {
+                    permisoConcedido = GestorPermisosMapa.tienePermisoUbicacion(context)
+                    gpsActivo = GestorPermisosMapa.verificarGpsActivo(context)
+                    if (permisoConcedido && gpsActivo) {
                         vm.iniciarGpsUsuario(context)
                     } else {
                         vm.detenerGpsUsuario()
                     }
                 }
             }
+            cicloVidaOwner.lifecycle.addObserver(observador)
+            onDispose { cicloVidaOwner.lifecycle.removeObserver(observador) }
         }
-        val filtro = IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION)
-        context.registerReceiver(receptorGps, filtro)
-        onDispose {
-            try { context.unregisterReceiver(receptorGps) } catch (_: Exception) {}
+
+        // Receptor nativo de cambios de GPS en tiempo real
+        DisposableEffect(context) {
+            val receptorGps = object : BroadcastReceiver() {
+                override fun onReceive(c: Context?, intent: Intent?) {
+                    if (intent?.action == LocationManager.PROVIDERS_CHANGED_ACTION) {
+                        val tienePermiso = GestorPermisosMapa.tienePermisoUbicacion(context)
+                        val tieneGps = GestorPermisosMapa.verificarGpsActivo(context)
+                        permisoConcedido = tienePermiso
+                        gpsActivo = tieneGps
+                        if (tienePermiso && tieneGps) {
+                            vm.iniciarGpsUsuario(context)
+                        } else {
+                            vm.detenerGpsUsuario()
+                        }
+                    }
+                }
+            }
+            val filtro = IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION)
+            context.registerReceiver(receptorGps, filtro)
+            onDispose {
+                try { context.unregisterReceiver(receptorGps) } catch (_: Exception) {}
+            }
         }
     }
 
     LaunchedEffect(Unit) {
-        vm.cargarDatos(context)
-        if (GestorPermisosMapa.tienePermisoUbicacion(context) && GestorPermisosMapa.verificarGpsActivo(context)) {
-            vm.iniciarGpsUsuario(context)
+        if (!esVistaPrevia) {
+            vm.cargarDatos(context)
+            if (GestorPermisosMapa.tienePermisoUbicacion(context) && GestorPermisosMapa.verificarGpsActivo(context)) {
+                vm.iniciarGpsUsuario(context)
+            }
+        } else {
+            // Datos de prueba exclusivamente para la Vista Previa de Android Studio
+            vm.nombreUsuario = "Martín"
+            vm.barrioUsuario = "Santa Rosa"
+            vm.nombreUnidad = "Ruta 1"
+            vm.horarioRuta = "06:00 - 12:00"
+            vm.estadoServicio = true
+            vm.calculandoTiempo = false
+            vm.minutosRestantes = 24
+            vm.origenDestino = Pair("Puente San pedro", "Sistema Penitenciario")
         }
         estaCargando = false
     }
@@ -168,11 +190,16 @@ fun Inicio(
             // Esquina superior derecha con onda fluida
             OndaSuperior()
 
+            // Esquina inferior con onda fluida
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                 OndaInferior()
             }
 
-            Box( modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())  ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -234,117 +261,13 @@ fun Inicio(
                         }
                     }
 
-                    // --- TARJETA PRINCIPAL VERDE (HERO CARD COMPACTA) ---
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .shadow(6.dp, RoundedCornerShape(22.dp), spotColor = Color(0xFF047857).copy(0.25f)),
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF024927))
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-                            // Header interno
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(modifier = Modifier.width(3.dp).height(14.dp).background(Color(0xFF34D399), RoundedCornerShape(2.dp)))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = vm.nombreUnidad.uppercase(),
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color.White,
-                                        letterSpacing = 0.5.sp
-                                    )
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = if (vm.estadoServicio) Color(0xFFA7F3D0) else Color(0xFFFCA5A5)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            if (vm.estadoServicio) Icons.Default.CheckCircle else Icons.Default.Cancel,
-                                            contentDescription = null,
-                                            tint = if (vm.estadoServicio) Color(0xFF065F46) else Color(0xFF991B1B),
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(3.dp))
-                                        Text(
-                                            text = if (vm.estadoServicio) "En servicio" else "Inactivo",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (vm.estadoServicio) Color(0xFF065F46) else Color(0xFF991B1B)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            // Centro: ETA y Camión
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    if (estaCalculando) {
-                                        Text("Calculando" + ".".repeat(puntosCargando), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFBBF24))
-                                    } else {
-                                        val textoLlegada = if (!ubicaActiva) {
-                                            vm.horarioRuta
-                                        } else if (vm.estadoServicio) {
-                                            when (vm.minutosRestantes) {
-                                                -1 -> "Pasó"
-                                                0 -> "¡Llegando!"
-                                                else -> if (vm.minutosRestantes > 0) "${vm.minutosRestantes} min" else vm.horarioRuta
-                                            }
-                                        } else {
-                                            vm.horarioRuta
-                                        }
-
-                                        Text(
-                                            text = textoLlegada,
-                                            fontSize = 32.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = Color.White
-                                        )
-                                    }
-                                    Text(
-                                        text = "Llegada estimada",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = Color.White.copy(0.8f)
-                                    )
-                                }
-
-                                Image(
-                                    painter = painterResource(id = R.drawable.camion),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(80.dp, 48.dp),
-                                    contentScale = ContentScale.Fit
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            // Indicador gráfico de avance (Con texto blanco de origen y destino)
-                            IndicadorRuta(
-                                origen = vm.origenDestino.first,
-                                destino = vm.origenDestino.second,
-                                progreso = vm.progresoRuta,
-                                estaActivo = vm.estadoServicio,
-                                colorTexto = Color.White
-                            )
-                        }
-                    }
+                    // --- TARJETA PRINCIPAL VERDE (EN COMPONENTE1 SEPARADO) ---
+                    TarjetaHeroInicio(
+                        vm = vm,
+                        ubicaActiva = ubicaActiva,
+                        estaCalculando = estaCalculando,
+                        puntosCargando = puntosCargando
+                    )
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -364,13 +287,13 @@ fun Inicio(
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(if (vm.esHoyDiaRecoleccion) Color(0xFFD1FAE5) else Color(0xFFFEF3C7)),
+                                    .background(Color(0xFFD1FAE5)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = if (vm.esHoyDiaRecoleccion) Icons.Default.DateRange else Icons.Default.Event,
+                                    imageVector = Icons.Default.DateRange,
                                     contentDescription = null,
-                                    tint = if (vm.esHoyDiaRecoleccion) Color(0xFF047857) else Color(0xFFD97706),
+                                    tint = Color(0xFF047857),
                                     modifier = Modifier.size(26.dp)
                                 )
                             }
@@ -378,39 +301,69 @@ fun Inicio(
                             Spacer(modifier = Modifier.width(14.dp))
 
                             Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (!vm.esHoyDiaRecoleccion && !vm.esHoyFeriado) {
+                                    // ESCENARIO 2: Día sin servicio regular -> Tus días de recolección con pastillas [Lun] [Mié] [Vie]
                                     Text(
-                                        text = vm.proximoDiaRecoleccion,
+                                        text = "Tus días de recolección",
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color(0xFF111827)
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = if (vm.esHoyDiaRecoleccion) Color(0xFFA7F3D0) else Color(0xFFFDE68A)
-                                    ) {
-                                        Text(
-                                            text = if (vm.esHoyDiaRecoleccion) "Hoy activo" else "Próxima fecha",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (vm.esHoyDiaRecoleccion) Color(0xFF065F46) else Color(0xFF92400E),
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        val mapaAbrev = mapOf(
+                                            java.time.DayOfWeek.MONDAY to "Lun",
+                                            java.time.DayOfWeek.TUESDAY to "Mar",
+                                            java.time.DayOfWeek.WEDNESDAY to "Mié",
+                                            java.time.DayOfWeek.THURSDAY to "Jue",
+                                            java.time.DayOfWeek.FRIDAY to "Vie",
+                                            java.time.DayOfWeek.SATURDAY to "Sábado",
+                                            java.time.DayOfWeek.SUNDAY to "Dom"
                                         )
+
+                                        vm.diasRutaSet.sortedBy { it.value }.forEach { dia ->
+                                            val esProximo = (mapaAbrev[dia] ?: "") in vm.proximoDiaNombre || 
+                                                            (dia == java.time.DayOfWeek.WEDNESDAY && vm.proximoDiaNombre.contains("Miércoles")) ||
+                                                            (dia == java.time.DayOfWeek.MONDAY && vm.proximoDiaNombre.contains("Lunes")) ||
+                                                            (dia == java.time.DayOfWeek.FRIDAY && vm.proximoDiaNombre.contains("Viernes"))
+
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = if (esProximo) Color(0xFFA7F3D0) else Color(0xFFF3F4F6)
+                                            ) {
+                                                Text(
+                                                    text = mapaAbrev[dia] ?: "",
+                                                    fontSize = 12.sp,
+                                                    fontWeight = if (esProximo) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                    color = if (esProximo) Color(0xFF065F46) else Color(0xFF374151),
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                                )
+                                            }
+                                        }
                                     }
+                                } else {
+                                    // ESCENARIO 1 y 3: Día de recolección u hoy es feriado -> Próximo día de recolección futuro
+                                    Text(
+                                        text = "Próximo día de recolección",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF6B7280)
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = vm.proximaFechaFutura,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFF111827)
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "Horario: ${vm.horarioRuta}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color(0xFF4B5563)
+                                    )
                                 }
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = if (vm.esHoyDiaRecoleccion) "Día de recolección en tu zona" else "Próximo día programado",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF374151)
-                                )
-                                Text(
-                                    text = "${vm.horarioRuta} · ${vm.nombreUnidad}",
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF6B7280)
-                                )
                             }
                         }
                     }
@@ -496,8 +449,7 @@ fun Inicio(
                                     text = "Reportar incidencia",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF111827),
-                                    textAlign = TextAlign.Center
+                                    color = Color(0xFF111827), textAlign = TextAlign.Center
                                 )
                             }
                         }
@@ -557,7 +509,7 @@ fun Inicio(
     }
 }
 
-// --- COMPONENTES DE ESQUINAS VERDES FLUIDAS (ACENTOS DE RINCÓN) ---
+// --- COMPONENTES DE ESQUINAS VERDES FLUIDAS ---
 @Composable
 fun OndaSuperior() {
     Box(
@@ -589,21 +541,35 @@ fun OndaSuperior() {
 
 @Composable
 fun OndaInferior() {
-    Canvas(modifier = Modifier.fillMaxWidth().height(110.dp)) {
+    Canvas(modifier = Modifier.fillMaxWidth().height(220.dp)) {
         val width = size.width
         val height = size.height
 
+        // 1. Ola base de verde bosque profundo
         val pathBase = Path().apply {
             moveTo(0f, height)
-            lineTo(0f, height * 0.7f)
-            quadraticTo(width * 0.45f, height * 0.35f, width, height * 0.6f)
+            lineTo(0f, height * 0.6f)
+            quadraticTo(width * 0.45f, height * 0.15f, width, height * 0.4f)
             lineTo(width, height)
             close()
         }
         drawPath(
             path = pathBase,
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF059669).copy(alpha = 0.25f), Color(0xFF047857).copy(alpha = 0.45f))
+                colors = listOf(Color(0xFF047857), Color(0xFF01331B))
+            )
+        )
+
+        // 2. Borde brillante verde claro
+        val pathBorde = Path().apply {
+            moveTo(0f, height * 0.6f)
+            quadraticTo(width * 0.45f, height * 0.15f, width, height * 0.4f)
+        }
+        drawPath(
+            path = pathBorde,
+            color = Color(0xFF34D399),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = 3.5.dp.toPx()
             )
         )
     }
