@@ -1,5 +1,6 @@
 package com.example.afinal
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -20,20 +21,29 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.afinal.DB.vistaModal.Conductor_vistaModal
+import com.example.afinal.BaseDatos.Almacenamiento_Local.ArchivosLocales
 import com.example.afinal.componentes.DialogoPanelConductor
 import com.example.afinal.datos.Colores
-import com.example.afinal.datos.guardarDatosTelefono.datosEnMemoria
 
 @Composable
 fun PantallaAjustes(
-    onCambiarUbicacion: () -> Unit,
-    conductorVm: Conductor_vistaModal = viewModel()
+    onCambiarUbicacion: () -> Unit
 ) {
     val contexto = LocalContext.current
-    val datosUsuario = remember { datosEnMemoria.obtener(contexto) }
+    var nomUsuario by remember { mutableStateOf("Usuario") }
+    var barrioUsuario by remember { mutableStateOf("Santa Rosa") }
+    var lugarReferencia by remember { mutableStateOf("Referencia") }
     var notificacionesActivadas by remember { mutableStateOf(true) }
+    var mostrarPanelConductor by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        val configJson = ArchivosLocales.leerObjetoJson(contexto, "mi_configuracion")
+        if (configJson != null) {
+            nomUsuario = configJson.optString("nomUsuario", "Usuario")
+            barrioUsuario = configJson.optString("barrio", "Santa Rosa")
+            lugarReferencia = configJson.optString("lugarReferencia", "Referencia")
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -56,33 +66,34 @@ fun PantallaAjustes(
                         }
                         Spacer(Modifier.width(14.dp))
                         Column {
-                            Text(text = datosUsuario?.NomUsuario ?: "Usuario", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Colores.TextoOscuro)
+                            Text(text = nomUsuario, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Colores.TextoOscuro)
                             Text(text = "Usuario registrado", fontSize = 12.sp, color = Colores.TextoGris)
                         }
                     }
 
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp), color = Colores.GrisSeparador)
-
-                    ItemDetalleUbicacion(icono = Icons.Default.HomeWork, titulo = "Barrio actual", valor = datosUsuario?.Barrio ?: "No seleccionado")
-                    Spacer(Modifier.height(10.dp))
-                    ItemDetalleUbicacion(icono = Icons.Default.Place, titulo = "Lugar de referencia", valor = datosUsuario?.LugarReferencia?.takeIf { it.isNotEmpty() } ?: "No especificado")
-
+                    Spacer(Modifier.height(16.dp))
+                    HorizontalDivider(color = Colores.GrisBorde, thickness = 1.dp)
                     Spacer(Modifier.height(16.dp))
 
+                    ItemDetalleUbicacion(Icons.Default.LocationOn, "Barrio Asignado", barrioUsuario)
+                    Spacer(Modifier.height(12.dp))
+                    ItemDetalleUbicacion(Icons.Default.Place, "Lugar de Referencia", lugarReferencia)
+
+                    Spacer(Modifier.height(18.dp))
                     Button(
                         onClick = onCambiarUbicacion,
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Colores.VerdePrincipal)
+                        colors = ButtonDefaults.buttonColors(containerColor = Colores.VerdeClaro)
                     ) {
-                        Icon(Icons.Default.EditLocationAlt, null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.EditLocation, null, tint = Colores.VerdePrincipal, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(text = "CAMBIAR BARRIO", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(text = "Cambiar Barrio o Ubicación", color = Colores.VerdePrincipal, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
-            // --- TARJETA 2: PREFERENCIAS DE AVISOS ---
+            // --- TARJETA 2: PREFERENCIAS Y NOTIFICACIONES ---
             Card(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                 shape = RoundedCornerShape(20.dp),
@@ -90,16 +101,13 @@ fun PantallaAjustes(
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    Text(text = "Notificaciones y Avisos", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Colores.VerdePrincipal)
-                    Spacer(Modifier.height(12.dp))
-
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.NotificationsActive, null, tint = Colores.VerdeSecundario, modifier = Modifier.size(22.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.NotificationsActive, null, tint = Colores.VerdePrincipal, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text(text = "Alertas de Recolección", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Colores.TextoOscuro)
-                                Text(text = "Avisos sonoros y recordatorios de camión", fontSize = 11.sp, color = Colores.TextoGris)
+                                Text(text = "Notificaciones de Llegada", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Colores.TextoOscuro)
+                                Text(text = "Avisar cuando el camión esté cerca", fontSize = 11.sp, color = Colores.TextoGris)
                             }
                         }
                         Switch(
@@ -113,27 +121,26 @@ fun PantallaAjustes(
 
             // --- TARJETA 3: INFORMACIÓN DE LA APLICACIÓN ---
             Card(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = Colores.BlancoTarjeta),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    Text(text = "Información", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Colores.VerdePrincipal)
-                    Spacer(Modifier.height(12.dp))
-
-                    ItemInfoApp(icono = Icons.Default.Info, titulo = "Versión de la aplicación", valor = "1.0.0")
+                    Text(text = "Información de la App", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Colores.TextoOscuro, modifier = Modifier.padding(bottom = 12.dp))
+                    ItemInfoApp(Icons.Default.Info, "Versión del Sistema", "1.0.0 (PostgreSQL Architecture)")
                     Spacer(Modifier.height(10.dp))
-                    ItemInfoApp(icono = Icons.Default.LocalShipping, titulo = "Servicio", valor = "Recolección Municipal de Residuos")
+                    ItemInfoApp(Icons.Default.Security, "Privacidad", "Tus datos de ubicación están protegidos localmente.")
                 }
             }
 
-            // --- BOTÓN SECCIÓN EXCLUSIVA PARA CONDUCTORES ---
+            Spacer(Modifier.height(16.dp))
             OutlinedButton(
-                onClick = { conductorVm.mostrarDialogo = true },
+                onClick = { mostrarPanelConductor = true },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Colores.VerdePrincipal)
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Colores.TextoGris),
+                border = BorderStroke(1.dp, Colores.GrisBorde)
             ) {
                 Icon(Icons.Default.Badge, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -143,17 +150,17 @@ fun PantallaAjustes(
 
         // --- DIÁLOGO Y PANEL DEL CONDUCTOR ---
         DialogoPanelConductor(
-            mostrar = conductorVm.mostrarDialogo,
-            onDismiss = { conductorVm.mostrarDialogo = false },
-            sesionIniciada = conductorVm.sesionIniciada,
-            nombreChofer = conductorVm.nombreChofer,
-            unidadAsignada = conductorVm.unidadAsignada,
-            estadoCamion = conductorVm.estadoCamion,
-            onValidarPin = { conductorVm.validarPin(it) },
-            onIniciarRuta = { conductorVm.iniciarRuta() },
-            onCamionLleno = { conductorVm.camionLleno() },
-            onReanudarRuta = { conductorVm.reanudarRuta() },
-            onFinalizarJornada = { conductorVm.finalizarJornada() }
+            mostrar = mostrarPanelConductor,
+            onDismiss = { mostrarPanelConductor = false },
+            sesionIniciada = false,
+            nombreChofer = "Conductor",
+            unidadAsignada = "Ruta 1",
+            estadoCamion = "Inactivo",
+            onValidarPin = { true },
+            onIniciarRuta = {},
+            onCamionLleno = {},
+            onReanudarRuta = {},
+            onFinalizarJornada = {}
         )
     }
 }
