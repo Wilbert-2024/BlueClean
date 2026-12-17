@@ -13,17 +13,15 @@ import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.*
 import kotlin.math.atan2
 
-/**
- * Este objeto contiene las "herramientas de dibujo" para el mapa.
- * Se encarga de trazar las líneas de la ruta y posicionar/animar el icono del camión.
- */
+
 object DibujanteElementosMapa {
 
     private var animadorActual: ValueAnimator? = null
+    private var animadorBalanceo: ValueAnimator? = null
+    private var marcadorBalanceo: Marker? = null
 
-    /**
-     * Dibuja la línea de la ruta en el mapa con un color específico.
-     */
+
+
     fun trazarLineaRuta(mapa: GoogleMap, puntos: List<LatLng>, colorHex: String = "#00BCD4"): Polyline? {
         if (puntos.isEmpty()) return null
         return mapa.addPolyline(
@@ -31,24 +29,27 @@ object DibujanteElementosMapa {
         )
     }
 
-    /**
-     * Obtiene o crea el marcador del camión recolector en el mapa sin borrar los existentes.
-     */
+
     fun obtenerOCrearMarcadorCamion(mapa: GoogleMap, contexto: Context, posicion: LatLng, marcadorExistente: Marker?): Marker {
         if (marcadorExistente != null) {
             marcadorExistente.position = posicion
             return marcadorExistente
         }
-        val imagenBase = BitmapFactory.decodeResource(contexto.resources, R.drawable.camion)
-        val iconoRedimensionado = Bitmap.createScaledBitmap(imagenBase, 120, 80, false)
+        val imagenBase = BitmapFactory.decodeResource(contexto.resources, R.drawable.icono_recolector)
+
+        val densidad = contexto.resources.displayMetrics.density
+        val alto = (56 * densidad).toInt()
+        val ancho = (alto * imagenBase.width.toFloat() /
+                imagenBase.height).toInt()
+
+        val iconoRedimensionado = Bitmap.createScaledBitmap(imagenBase, ancho, alto, true )
+
         return mapa.addMarker(
-            MarkerOptions().position(posicion).icon(BitmapDescriptorFactory.fromBitmap(iconoRedimensionado)).anchor(0.5f, 0.5f).flat(true)
+            MarkerOptions().position(posicion).icon(BitmapDescriptorFactory.fromBitmap(iconoRedimensionado)).anchor(0.5f, 1f).flat(false)
         )!!
     }
 
-    /**
-     * Anima el movimiento y rotación del camión de forma fluida a lo largo de los puntos de la ruta.
-     */
+
     fun animarCamionSobreRuta(marcador: Marker, puntosSubRuta: List<LatLng>, duracionMs: Long = 4500L, alAvanzar: ((LatLng) -> Unit)? = null) {
         animadorActual?.cancel()
         if (puntosSubRuta.isEmpty()) return
@@ -99,7 +100,7 @@ object DibujanteElementosMapa {
                         val posActual = LatLng(lat, lng)
 
                         marcador.position = posActual
-                        marcador.rotation = calcularRotacion(pA, pB)
+                     //   marcador.rotation = calcularRotacion(pA, pB)
                         alAvanzar?.invoke(posActual)
                         break
                     }
@@ -110,9 +111,7 @@ object DibujanteElementosMapa {
         }
     }
 
-    /**
-     * Calcula el ángulo de rotación entre dos coordenadas para orientar el vehículo hacia la calle.
-     */
+
     fun calcularRotacion(origen: LatLng, destino: LatLng): Float {
         val deltaLat = destino.latitude - origen.latitude
         val deltaLng = destino.longitude - origen.longitude
@@ -140,9 +139,7 @@ object DibujanteElementosMapa {
         )
     }
 
-    /**
-     * Actualiza un pulso existente de forma fluida sin borrarlo.
-     */
+
     fun actualizarPulso(circulo: Circle, posicion: LatLng, escala: Float, colorHex: String) {
         val colorInt = Color.parseColor(colorHex)
         val alpha = (100 * (1 - escala)).toInt()
@@ -152,12 +149,45 @@ object DibujanteElementosMapa {
         circulo.fillColor = nuevoColor
     }
 
-    /**
-     * Crea un punto sólido para marcar la ubicación exacta del usuario.
-     */
+
     fun crearPuntoCentro(mapa: GoogleMap, posicion: LatLng, colorHex: String): Circle {
         return mapa.addCircle(
             CircleOptions().center(posicion).radius(12.0).fillColor(Color.parseColor(colorHex)).strokeColor(Color.WHITE).strokeWidth(6f).zIndex(5.0f)
         )
+    }
+
+    fun iniciarBalanceo(marcador: Marker) {
+
+        if (animadorBalanceo?.isRunning == true &&
+            marcadorBalanceo === marcador) return
+
+        detenerBalanceo()
+
+        marcadorBalanceo = marcador
+
+        animadorBalanceo = ValueAnimator.ofFloat(-3f, 3f).apply {
+
+            duration = 400L
+
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+
+            interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+
+            addUpdateListener { animacion ->
+                marcador.rotation = animacion.animatedValue as Float
+            }
+
+            start()
+        }
+    }
+
+    fun detenerBalanceo() {
+
+        animadorBalanceo?.cancel()
+        animadorBalanceo = null
+
+        marcadorBalanceo?.rotation = 0f
+        marcadorBalanceo = null
     }
 }
