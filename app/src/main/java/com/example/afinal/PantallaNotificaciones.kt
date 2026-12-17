@@ -117,42 +117,112 @@ fun FilterChipIcon(texto: String, icono: ImageVector, seleccionado: Boolean, onC
     }
 }
 
+fun formatearHora(fechaHoraStr: String): String {
+    return try {
+        val limpia = fechaHoraStr.split(".")[0]
+        val partes = limpia.split(" ")
+        if (partes.size >= 2) {
+            val horaPartes = partes[1].split(":")
+            val h = horaPartes[0].toInt()
+            val m = horaPartes[1]
+            val amPm = if (h >= 12) "PM" else "AM"
+            val h12 = if (h % 12 == 0) 12 else h % 12
+            "$h12:$m $amPm"
+        } else {
+            fechaHoraStr.take(5)
+        }
+    } catch (_: Exception) {
+        "10:00 AM"
+    }
+}
+
 @Composable
 fun TarjetaAvisoDiseñoNuevo(aviso: Notificacion_Modal, esVisto: Boolean, onClick: () -> Unit) {
     val config = obtenerConfiguracionTipo(aviso.tipo)
-    val horaStr = aviso.fecha_hora.takeLast(8).take(5)
+    val horaStr = formatearHora(aviso.fecha_hora)
 
     Card(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() },
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(3.dp, RoundedCornerShape(18.dp), spotColor = Color.Black.copy(0.05f))
+            .clickable { onClick() },
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
     ) {
-        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.size(56.dp).background(config.color.copy(alpha = 0.08f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(config.icono, null, tint = config.color, modifier = Modifier.size(26.dp))
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(config.color.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(config.icono, null, tint = config.color, modifier = Modifier.size(24.dp))
             }
             
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             
             Column(modifier = Modifier.weight(1f)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(text = aviso.titulo, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF1A1C1E), modifier = Modifier.weight(1f))
-                    Text(text = horaStr, fontSize = 11.sp, color = Color.Gray)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        color = config.color.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text(
+                            text = aviso.tipo.uppercase(),
+                            color = config.color,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (!esVisto) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(config.color)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(text = horaStr, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6B7280))
+                    }
                 }
                 
-                Surface(color = config.color.copy(alpha = 0.1f), shape = RoundedCornerShape(4.dp), modifier = Modifier.padding(vertical = 4.dp)) {
-                    Text(text = aviso.tipo.lowercase().replaceFirstChar { it.uppercase() }, color = config.color, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
-                }
+                Spacer(Modifier.height(4.dp))
 
-                Text(text = aviso.mensaje, fontSize = 13.sp, color = Color.Gray, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp)
+                Text(
+                    text = aviso.titulo,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF111827),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(Modifier.height(2.dp))
+
+                Text(
+                    text = aviso.mensaje,
+                    fontSize = 12.sp,
+                    color = Color(0xFF4B5563),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 16.sp
+                )
             }
 
-            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
-                if (!esVisto) Box(modifier = Modifier.size(10.dp).background(config.color, CircleShape))
-                Spacer(Modifier.height(16.dp))
-                Icon(Icons.Default.ChevronRight, null, tint = Color.LightGray, modifier = Modifier.size(20.dp))
-            }
+            Spacer(Modifier.width(8.dp))
+            Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9CA3AF), modifier = Modifier.size(18.dp))
         }
     }
 }
