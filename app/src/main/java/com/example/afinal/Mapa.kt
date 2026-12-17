@@ -39,7 +39,7 @@ import com.example.afinal.ArchivoMapa.ConexionMapasBootstrap
 import com.example.afinal.ArchivoMapa.DibujanteElementosMapa
 import com.example.afinal.ArchivoMapa.GestorPermisosMapa
 import com.example.afinal.ArchivoMapa.recordarVistaMapaConCicloVida
-import com.example.afinal.DB.vistaModal.Mapa_vistaModal
+import com.example.afinal.Arquitectura.ViewModel.Mapa_ViewModal
 import com.example.afinal.ui.theme.FinalTheme
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.*
@@ -49,9 +49,9 @@ import com.google.android.gms.maps.model.*
 fun Mapa(onAtras: () -> Unit, onNavegarAAvisos: () -> Unit = {}, cantidadNoLeidos: Int = 0) {
     val contexto = LocalContext.current
     val cicloVidaOwner = LocalLifecycleOwner.current
-    val vm = remember { Mapa_vistaModal() }
+    val vm = remember { Mapa_ViewModal() }
     val vistaMapa = recordarVistaMapaConCicloVida()
-    
+
     var camaraInicializada by remember { mutableStateOf(false) }
     var circuloPulso by remember { mutableStateOf<Circle?>(null) }
     var puntoCentro by remember { mutableStateOf<Circle?>(null) }
@@ -73,8 +73,38 @@ fun Mapa(onAtras: () -> Unit, onNavegarAAvisos: () -> Unit = {}, cantidadNoLeido
     var hayInternet by remember { mutableStateOf(GestorPermisosMapa.verificarConexionInternet(contexto)) }
     var mostrarDialogoSinInternet by remember { mutableStateOf(!hayInternet) }
 
+    // Margen máximo de espera de 2.5s para el GPS
+    var tiempoEsperaGpsAgotado by remember { mutableStateOf(false) }
+
+
+    LaunchedEffect(marcadorCamion, vm.velocidadCamion) {
+
+        val marcador = marcadorCamion
+        if (marcador != null && vm.velocidadCamion > 2.0) {
+            DibujanteElementosMapa.iniciarBalanceo(marcador)
+
+        } else {
+            DibujanteElementosMapa.detenerBalanceo()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            DibujanteElementosMapa.detenerBalanceo()
+        }
+    }
+
+
+    LaunchedEffect(permisoConcedido, gpsActivo) {
+        if (permisoConcedido && gpsActivo) {
+            tiempoEsperaGpsAgotado = false
+            kotlinx.coroutines.delay(2500L)
+            tiempoEsperaGpsAgotado = true
+        }
+    }
+
     // Evaluación para mantener la rueda de carga hasta que el mapa y el punto azul del usuario estén listos
-    val faltaUbicacionUsuario = permisoConcedido && gpsActivo && (vm.ubicacionUsuario == null)
+    val faltaUbicacionUsuario = permisoConcedido && gpsActivo && (vm.ubicacionUsuario == null) && !tiempoEsperaGpsAgotado
     val estaPreparandoMapa = vm.estaCargando || !camaraInicializada || faltaUbicacionUsuario
 
     val transicionInfinita = rememberInfiniteTransition(label = "pulso")
@@ -161,18 +191,17 @@ fun Mapa(onAtras: () -> Unit, onNavegarAAvisos: () -> Unit = {}, cantidadNoLeido
         puntoCentro?.remove()
         circuloPulso = null
         puntoCentro = null
-        
+
         if (!permisoConcedido || !gpsActivo) {
             vm.detenerGpsUsuario()
-        } else {
             camaraInicializada = false
-            vm.ubicacionUsuario = null
+        } else {
             vm.iniciarGpsUsuario(contexto)
         }
     }
 
     // DIBUJO ESTABLE Y ANIMACIÓN FLUÍDA DEL CAMIÓN SOBRE LA RUTA
-    LaunchedEffect(vm.rutaTrazada, vm.ubicacionCamion, gpsActivo, permisoConcedido) {
+    LaunchedEffect(vm.rutaTrazada, vm.ubicacionCamion, vm.ubicacionUsuario, gpsActivo, permisoConcedido) {
         vistaMapa.getMapAsync { googleMap ->
             val puntosTotales = vm.rutaTrazada
             val posCamion = vm.ubicacionCamion
@@ -226,6 +255,12 @@ fun Mapa(onAtras: () -> Unit, onNavegarAAvisos: () -> Unit = {}, cantidadNoLeido
                         posCamionAnterior = posCamion
                     }
                 } else {
+                    DibujanteElementosMapa.detenerBalanceo()
+
+                    marcadorCamion?.remove()
+                    marcadorCamion = null
+                    posCamionAnterior = null
+
                     if (polilineaFutura == null) {
                         polilineaFutura = DibujanteElementosMapa.trazarLineaRuta(googleMap, puntosTotales, "#00BCD4")
                     } else {
@@ -272,6 +307,19 @@ fun Mapa(onAtras: () -> Unit, onNavegarAAvisos: () -> Unit = {}, cantidadNoLeido
                 } else if (uUser != null && uUser.latitude != 0.0) {
                     googleMap.moveCamera(CameraUpdateFactory.newLatLngZoom(uUser, 15f))
                     camaraInicializada = true
+                } else if (puntosTotales.isNotEmpty()) {
+                    try {
+                        googleMap.moveCamera(CameraUpdateFactory.newLatLngZoom(puntosTotales.first(), 14f))
+                        camaraInicializada = true
+                        googleMap.setOnMapLoadedCallback {
+                            try {
+                                val limites = LatLngBounds.builder().apply { puntosTotales.forEach { include(it) } }.build()
+                                googleMap.animateCamera(CameraUpdateFactory.newLatLngBounds(limites, 100))
+                            } catch (_: Exception) {}
+                        }
+                    } catch (_: Exception) {
+                        camaraInicializada = true
+                    }
                 }
             }
         }
@@ -593,6 +641,9 @@ fun Mapa(onAtras: () -> Unit, onNavegarAAvisos: () -> Unit = {}, cantidadNoLeido
                             hayInternet = conectado
                             if (conectado) {
                                 // Limpieza y reinicio total de estados de cero
+
+                                DibujanteElementosMapa.detenerBalanceo()
+
                                 marcadorCamion?.remove()
                                 marcadorCamion = null
                                 polilineaPasada?.remove()
