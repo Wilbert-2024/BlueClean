@@ -10,14 +10,16 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.afinal.ArchivoMapa.CalculadorTiempo
+import com.example.afinal.ArchivoMapa.GestorEstadoCamion
 import com.example.afinal.ArchivoMapa.SeguimientoGPS
-import com.example.afinal.componentes.EstadoPuntoRecorrido
-import com.example.afinal.componentes.PuntoRecorrido
-import com.example.afinal.DB.repositorio.camion_repositprio
+import com.example.afinal.Arquitectura.Repository.Camion_Repository
 import com.example.afinal.BaseDatos.Almacenamiento_Local.ArchivosLocales
 import com.example.afinal.BaseDatos.Almacenamiento_Local.GestorLocal
+import com.example.afinal.componentes.EstadoPuntoRecorrido
+import com.example.afinal.componentes.PuntoRecorrido
 import com.google.android.gms.maps.model.LatLng
-import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import java.time.DayOfWeek
@@ -30,7 +32,12 @@ class Inicio_ViewModal : ViewModel() {
     var estadoServicio by mutableStateOf(false)
     var horarioRuta by mutableStateOf("")
     var proximoDiaRecoleccion by mutableStateOf("Hoy")
+    var proximoDiaNombre by mutableStateOf("Miércoles")
+    var proximaFechaFutura by mutableStateOf("Lunes 14")
     var esHoyDiaRecoleccion by mutableStateOf(true)
+    var esHoyFeriado by mutableStateOf(false)
+    var nombreFeriadoHoy by mutableStateOf("")
+    var diasRutaSet by mutableStateOf<Set<DayOfWeek>>(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY))
     var puntosRutaParaVisualizador by mutableStateOf<List<PuntoRecorrido>>(emptyList())
     var origenDestino by mutableStateOf(Pair("Origen", "Destino"))
     
@@ -43,8 +50,7 @@ class Inicio_ViewModal : ViewModel() {
     var ubicacionCamion by mutableStateOf<LatLng?>(null)
     var rutaTrazada by mutableStateOf<List<LatLng>>(emptyList())
 
-    private var rutaListener: ListenerRegistration? = null
-    private var ubicacionCamionListener: ListenerRegistration? = null
+    private var camionJob: Job? = null
     private var gestorGPS: SeguimientoGPS? = null
     private var appContext: Context? = null
 
@@ -61,7 +67,6 @@ class Inicio_ViewModal : ViewModel() {
                 
                 val nombreRuta = configJson.optString("nombreRuta", "Ruta Principal")
                 val id_ruta = configJson.optInt("id_ruta", 1)
-                val identificadorFirebase = "ruta_$id_ruta"
 
                 // 2. Leer horarios desde el archivo local separado (horarios_ruta_cache.json)
                 val horarioArray = GestorLocal.leer(context, "horarios_ruta_cache")
@@ -79,7 +84,13 @@ class Inicio_ViewModal : ViewModel() {
                     horarioRuta = "06:00 - 12:00"
                 }
 
-                // 3. Leer puntos de referencia desde el archivo local separado (puntos_referencia_cache.json)
+                // 3. Leer feriados desde feriados_cache.json
+                val feriadosArray = GestorLocal.leer(context, "feriados_cache")
+                if (feriadosArray != null) {
+                    verificarFeriadoHoy(feriadosArray)
+                }
+
+                // 4. Leer puntos de referencia desde el archivo local separado (puntos_referencia_cache.json)
                 val puntosRefArray = GestorLocal.leer(context, "puntos_referencia_cache") ?: JSONArray()
                 val listaTemporal = mutableListOf<PuntoRecorrido>()
                 for (i in 0 until puntosRefArray.length()) {
@@ -91,7 +102,7 @@ class Inicio_ViewModal : ViewModel() {
                     origenDestino = Pair(listaTemporal.first().nombre, listaTemporal.last().nombre)
                 }
 
-                // 4. Leer coordenadas del mapa desde el archivo local separado (puntos_ruta_cache.json)
+                // 5. Leer coordenadas del mapa desde el archivo local separado (puntos_ruta_cache.json)
                 val puntosRutaArray = GestorLocal.leer(context, "puntos_ruta_cache") ?: JSONArray()
                 val listaCoordenadas = mutableListOf<LatLng>()
                 for (i in 0 until puntosRutaArray.length()) {
@@ -103,11 +114,31 @@ class Inicio_ViewModal : ViewModel() {
                     actualizarProgresoYTiempo()
                 }
 
-                // 5. Iniciar vigilancia del estado, ubicación y velocidad del camión desde Firebase
-                iniciarSeguimientoReal(identificadorFirebase)
+                // 6. Iniciar vigilancia en tiempo real usando el mismo WebSocket que usa el Mapa
+                iniciarSeguimientoRealWebSocket(id_ruta)
 
             } catch (e: Exception) {
                 e.printStackTrace()
+            }
+        }
+    }
+
+    private fun verificarFeriadoHoy(feriadosArray: JSONArray) {
+        val hoy = LocalDate.now()
+        val diaActual = hoy.dayOfMonth
+        val mesActual = hoy.monthValue
+        val anioActual = hoy.year
+
+        for (i in 0 until feriadosArray.length()) {
+            val f = feriadosArray.getJSONObject(i)
+            val dia = f.optInt("dia", 0)
+            val mes = f.optInt("mes", 0)
+            val anio = f.optInt("anio", 0)
+
+            if (dia == diaActual && mes == mesActual && (anio == 0 || anio == anioActual)) {
+                esHoyFeriado = true
+                nombreFeriadoHoy = f.optString("nombre", "Día feriado")
+                break
             }
         }
     }
@@ -122,10 +153,14 @@ class Inicio_ViewModal : ViewModel() {
                 convertirDia(diasArray.getString(i))?.let { conjuntoDias.add(it) }
             }
         }
+        if (conjuntoDias.isNotEmpty()) {
+            diasRutaSet = conjuntoDias
+        }
 
         if (diaHoy in conjuntoDias || conjuntoDias.isEmpty()) {
             esHoyDiaRecoleccion = true
             proximoDiaRecoleccion = "Hoy"
+            proximoDiaNombre = "Hoy"
         } else {
             esHoyDiaRecoleccion = false
             for (i in 1..7) {
@@ -140,9 +175,28 @@ class Inicio_ViewModal : ViewModel() {
                         DayOfWeek.SATURDAY -> "Sábado"
                         DayOfWeek.SUNDAY -> "Domingo"
                     }
+                    proximoDiaNombre = diaNombre
                     proximoDiaRecoleccion = if (i == 1) "Mañana ($diaNombre)" else "$diaNombre ${proximaFecha.dayOfMonth}"
                     break
                 }
+            }
+        }
+
+        // Calcular siempre la próxima fecha futura (a partir de mañana) para la segunda tarjeta
+        for (i in 1..7) {
+            val proximaFecha = hoy.plusDays(i.toLong())
+            if (proximaFecha.dayOfWeek in conjuntoDias) {
+                val diaNombre = when (proximaFecha.dayOfWeek) {
+                    DayOfWeek.MONDAY -> "Lunes"
+                    DayOfWeek.TUESDAY -> "Martes"
+                    DayOfWeek.WEDNESDAY -> "Miércoles"
+                    DayOfWeek.THURSDAY -> "Jueves"
+                    DayOfWeek.FRIDAY -> "Viernes"
+                    DayOfWeek.SATURDAY -> "Sábado"
+                    DayOfWeek.SUNDAY -> "Domingo"
+                }
+                proximaFechaFutura = if (i == 1) "Mañana ($diaNombre)" else "$diaNombre ${proximaFecha.dayOfMonth}"
+                break
             }
         }
     }
@@ -172,18 +226,24 @@ class Inicio_ViewModal : ViewModel() {
         ubicacionUsuario = null
     }
 
-    private fun iniciarSeguimientoReal(identificadorRuta: String) {
-        // Vigilar Estado
-        rutaListener?.remove()
-        rutaListener = camion_repositprio.observarCamionPorRuta(identificadorRuta) { estadoServicio = it }
+    private fun iniciarSeguimientoRealWebSocket(idRutaInt: Int) {
+        GestorEstadoCamion.iniciarSeguimiento(idRutaInt)
 
-        // Vigilar Ubicación Y Velocidad del Camión desde Firestore
-        ubicacionCamionListener?.remove()
-        ubicacionCamionListener = camion_repositprio.observarUbicacionYVelocidad(identificadorRuta) { punto, velocidad ->
-            if (punto != null) {
-                ubicacionCamion = LatLng(punto.latitude, punto.longitude)
-                velocidadCamion = velocidad
-                actualizarProgresoYTiempo()
+        camionJob?.cancel()
+        camionJob = viewModelScope.launch {
+            combine(
+                Camion_Repository.conectado,
+                Camion_Repository.sincronizado,
+                Camion_Repository.camiones
+            ) { conectado, sincronizado, camiones ->
+                GestorEstadoCamion.evaluarEstado(conectado, sincronizado, camiones)
+            }.collect { info ->
+                estadoServicio = info.estaEnServicio
+                ubicacionCamion = info.ubicacionCamion
+                velocidadCamion = info.velocidadKmH
+                if (info.estaEnServicio) {
+                    actualizarProgresoYTiempo()
+                }
             }
         }
     }
@@ -208,8 +268,8 @@ class Inicio_ViewModal : ViewModel() {
 
     override fun onCleared() {
         super.onCleared()
-        rutaListener?.remove()
-        ubicacionCamionListener?.remove()
+        camionJob?.cancel()
+        GestorEstadoCamion.detenerSeguimiento()
         gestorGPS?.detener()
     }
 }
