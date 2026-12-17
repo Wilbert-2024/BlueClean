@@ -56,8 +56,7 @@ fun MenuPrincipal(onRegresarAlInicio: () -> Unit) {
         ItemMenu("mapa", Icons.Default.LocationOn, "Mapa"),
         ItemMenu("avisos", Icons.Default.Notifications, "Avisos"),
         ItemMenu("calendario", Icons.Default.CalendarToday, "calendario"),
-        ItemMenu("Ajuste", Icons.Default.MoreHoriz, "Ajuste"),
-        ItemMenu("prueba", Icons.Default.BugReport, "Prueba")
+        ItemMenu("Ajuste", Icons.Default.MoreHoriz, "Ajuste")
     )
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -155,15 +154,6 @@ fun MenuPrincipal(onRegresarAlInicio: () -> Unit) {
                     ) 
                 }
                 composable("Ajuste") { PantallaAjustes(onRegresarAlInicio) }
-                composable("prueba") {
-                    Prueba(onRegresar = {
-                        controladorNav.navigate("inicio") {
-                            popUpTo(controladorNav.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    })
-                }
                 composable("denuncia") { 
                     Denuncia(
                         onRegresar = { controladorNav.popBackStack() },
