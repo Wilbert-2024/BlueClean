@@ -84,8 +84,11 @@ dependencies {
     // mensajeria
     implementation("com.google.firebase:firebase-messaging")
 
-    //Instalar Gson
+    //Instalar Gson, paara leer y convertir datos JSON
     implementation("com.google.code.gson:gson:2.13.2")
+
+    //Para conectarse a internet y a la API
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
 }
 
