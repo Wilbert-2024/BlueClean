@@ -25,7 +25,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.afinal.ArchivoMapa.GestorPermisosMapa
-import com.example.afinal.Arquitectura.ViewModel.Notificacion_vistaModal
+import com.example.afinal.Arquitectura.ViewModel.Notificacion_ViewModal
 import com.example.afinal.datos.Colores
 import kotlinx.coroutines.delay
 
@@ -38,7 +38,7 @@ fun MenuPrincipal(onRegresarAlInicio: () -> Unit) {
     val controladorNav = rememberNavController()
     var mostrarAvisoSinInternet by remember { mutableStateOf(false) }
 
-    val notifVm = remember { Notificacion_vistaModal() }
+    val notifVm = remember { Notificacion_ViewModal() }
     LaunchedEffect(Unit) { notifVm.cargarNotificaciones(contexto) }
     val cantidadNoLeidos = notifVm.cantidadNoLeidos
 
@@ -56,7 +56,8 @@ fun MenuPrincipal(onRegresarAlInicio: () -> Unit) {
         ItemMenu("mapa", Icons.Default.LocationOn, "Mapa"),
         ItemMenu("avisos", Icons.Default.Notifications, "Avisos"),
         ItemMenu("calendario", Icons.Default.CalendarToday, "calendario"),
-        ItemMenu("Ajuste", Icons.Default.MoreHoriz, "Ajuste")
+        ItemMenu("Ajuste", Icons.Default.MoreHoriz, "Ajuste"),
+        ItemMenu("prueba", Icons.Default.BugReport, "Prueba")
     )
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -154,6 +155,15 @@ fun MenuPrincipal(onRegresarAlInicio: () -> Unit) {
                     ) 
                 }
                 composable("Ajuste") { PantallaAjustes(onRegresarAlInicio) }
+                composable("prueba") {
+                    Prueba(onRegresar = {
+                        controladorNav.navigate("inicio") {
+                            popUpTo(controladorNav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    })
+                }
                 composable("denuncia") { 
                     Denuncia(
                         onRegresar = { controladorNav.popBackStack() },
