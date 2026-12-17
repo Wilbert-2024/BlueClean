@@ -5,26 +5,13 @@ import android.util.Log
 import com.google.android.gms.maps.model.LatLng
 import kotlin.math.roundToInt
 
-/**
- * Clase encargada de realizar cálculos matemáticos de distancia, tiempo y porcentaje de progreso
- * para estimar la llegada del camión y su avance en la ruta.
- */
+
 object CalculadorTiempo {
-
     private const val TAG = "CalculadorTiempo"
-    
-    // Velocidad promedio de resguardo para tránsito urbano (15 km/h por defecto si el camión se detiene)
-    private var ultimaVelocidadValida = 15.0 
+        private var ultimaVelocidadValida = 15.0
 
-    /**
-     * Calcula los minutos que le faltan al camión para llegar a la ubicación del usuario,
-     * utilizando la velocidad actual de Firebase/Firestore o la última velocidad válida registrada.
-     */
-    fun estimarMinutosLlegada(
-        posCamion: LatLng,
-        posUsuario: LatLng,
-        puntosRuta: List<LatLng>,
-        velocidadActualKmH: Double = 0.0
+    fun estimarMinutosLlegada(  posCamion: LatLng,  posUsuario: LatLng,
+        puntosRuta: List<LatLng>, velocidadActualKmH: Double = 0.0
     ): Int {
         if (puntosRuta.isEmpty()) return -2
 
@@ -76,9 +63,6 @@ object CalculadorTiempo {
         return resultadoFinal
     }
 
-    /**
-     * Calcula el porcentaje de avance del camión en la ruta (valor de 0.0f a 1.0f).
-     */
     fun calcularPorcentajeProgreso(posCamion: LatLng, puntosRuta: List<LatLng>): Float {
         if (puntosRuta.isEmpty()) return 0.0f
         
@@ -91,9 +75,6 @@ object CalculadorTiempo {
         return porcentaje
     }
 
-    /**
-     * Busca el índice del punto de la ruta más cercano a una posición dada.
-     */
     fun buscarIndiceMasCercano(etiqueta: String = "BUSQUEDA", posicion: LatLng, ruta: List<LatLng>): Int {
         if (ruta.isEmpty()) return 0
         var indiceMinimo = 0
